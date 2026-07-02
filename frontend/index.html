@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FocusGuard AI</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <script src="./charts.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh}
+    ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:#1a1d2e}::-webkit-scrollbar-thumb{background:#3a3f5c;border-radius:3px}
+    .app{display:flex;min-height:100vh}
+    /* Sidebar */
+    .sidebar{width:220px;background:#13162a;border-right:1px solid #1e2340;padding:20px 0;position:fixed;height:100vh;display:flex;flex-direction:column}
+    .logo{padding:0 20px 24px;font-size:18px;font-weight:700;color:#7c86ff;letter-spacing:-0.5px}
+    .logo span{color:#e2e8f0}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;border-radius:0;font-size:14px;color:#8892b0;transition:all .15s;border-left:3px solid transparent}
+    .nav-item:hover{color:#e2e8f0;background:#1a1d2e}
+    .nav-item.active{color:#7c86ff;background:#1a1d2e;border-left-color:#7c86ff}
+    .nav-icon{font-size:16px;width:20px;text-align:center}
+    .user-pill{margin:auto 12px 12px;padding:10px 12px;background:#1a1d2e;border-radius:10px;display:flex;align-items:center;gap:8px}
+    .avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#7c86ff,#a78bfa);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+    .user-info{min-width:0}
+    .user-name{font-size:12px;font-weight:600;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .user-meta{font-size:10px;color:#4a5568}
+    /* Main */
+    .main{margin-left:220px;flex:1;padding:24px;max-width:calc(100vw - 220px)}
+    .page-header{margin-bottom:24px}
+    .page-title{font-size:22px;font-weight:700;color:#e2e8f0}
+    .page-sub{font-size:13px;color:#4a5568;margin-top:4px}
+    /* Cards */
+    .card{background:#13162a;border:1px solid #1e2340;border-radius:12px;padding:20px}
+    .card-title{font-size:12px;font-weight:600;color:#4a5568;text-transform:uppercase;letter-spacing:.8px;margin-bottom:16px}
+    /* Grid */
+    .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+    .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px}
+    /* Metric */
+    .metric-val{font-size:28px;font-weight:700;color:#e2e8f0;line-height:1}
+    .metric-label{font-size:11px;color:#4a5568;margin-top:6px}
+    .metric-change{font-size:11px;margin-top:4px}
+    .up{color:#48bb78}.down{color:#fc8181}.neutral{color:#4a5568}
+    /* Score ring */
+    .score-ring-wrap{display:flex;align-items:center;gap:20px}
+    .ring-labels{flex:1}
+    .ring-label-item{display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px}
+    .ring-label-key{color:#4a5568}
+    .ring-label-val{color:#e2e8f0;font-weight:600}
+    /* Status badge */
+    .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+    .badge-green{background:#0d2918;color:#48bb78;border:1px solid #1a4731}
+    .badge-yellow{background:#2d2006;color:#f6c90e;border:1px solid #4a3509}
+    .badge-red{background:#2d0d0d;color:#fc8181;border:1px solid #4a1a1a}
+    .badge-blue{background:#0d1a2d;color:#7c86ff;border:1px solid #1a2d4a}
+    /* Live indicator */
+    .live-dot{width:8px;height:8px;border-radius:50%;background:#48bb78;display:inline-block;margin-right:6px;animation:pulse 1.5s ease-in-out infinite}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+    /* Rec cards */
+    .rec-card{padding:14px;border-radius:8px;margin-bottom:10px;border-left:3px solid}
+    .rec-behavioral{background:#0d1a2d;border-color:#7c86ff}
+    .rec-schedule{background:#0d2918;border-color:#48bb78}
+    .rec-notification{background:#2d2006;border-color:#f6c90e}
+    .rec-health{background:#2d0d0d;border-color:#fc8181}
+    .rec-positive{background:#0d2918;border-color:#48bb78}
+    .rec-predictive{background:#1a0d2d;border-color:#a78bfa}
+    .rec-title{font-size:13px;font-weight:600;color:#e2e8f0;margin-bottom:4px}
+    .rec-body{font-size:12px;color:#8892b0;line-height:1.5}
+    /* App bar */
+    .app-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#1a1d2e;border-radius:8px;margin-bottom:8px}
+    .app-name{font-size:13px;font-weight:500;color:#e2e8f0}
+    .app-cat{font-size:11px;color:#4a5568}
+    .app-min{font-size:12px;color:#7c86ff;font-weight:600}
+    /* Progress bar */
+    .progress-track{height:6px;background:#1e2340;border-radius:3px;overflow:hidden}
+    .progress-fill{height:6px;border-radius:3px;transition:width .5s}
+    /* User selector */
+    .user-select{background:#1a1d2e;border:1px solid #1e2340;color:#e2e8f0;padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;outline:none}
+    /* Tab */
+    .tabs{display:flex;gap:4px;margin-bottom:20px;background:#13162a;border:1px solid #1e2340;border-radius:10px;padding:4px;width:fit-content}
+    .tab{padding:6px 16px;border-radius:7px;font-size:13px;cursor:pointer;color:#4a5568;transition:all .15s}
+    .tab.active{background:#1e2340;color:#e2e8f0;font-weight:600}
+    /* Goal row */
+    .goal-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #1e2340}
+    .goal-row:last-child{border-bottom:none}
+    .goal-icon{width:36px;height:36px;border-radius:8px;background:#1a1d2e;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+    .goal-info{flex:1;min-width:0}
+    .goal-name{font-size:13px;font-weight:500;color:#e2e8f0;margin-bottom:4px}
+    .goal-progress-row{display:flex;align-items:center;gap:8px}
+    .goal-pct{font-size:12px;font-weight:700;min-width:36px;text-align:right}
+    /* Spinner */
+    .spinner{width:40px;height:40px;border:3px solid #1e2340;border-top-color:#7c86ff;border-radius:50%;animation:spin .8s linear infinite;margin:40px auto}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    /* Session timer */
+    .session-card{background:linear-gradient(135deg,#0d1a2d,#13162a);border:1px solid #7c86ff33;border-radius:12px;padding:20px;margin-bottom:20px}
+    .session-timer{font-size:36px;font-weight:700;color:#7c86ff;font-variant-numeric:tabular-nums}
+    .btn{padding:8px 20px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:600;transition:all .15s}
+    .btn-primary{background:#7c86ff;color:#fff}
+    .btn-primary:hover{background:#6471f0}
+    .btn-danger{background:#fc818133;color:#fc8181;border:1px solid #fc818155}
+    .btn-danger:hover{background:#fc818155}
+    /* Notification alert */
+    .notif{display:flex;gap:10px;padding:12px;background:#1a1d2e;border-radius:8px;margin-bottom:8px;border-left:3px solid #7c86ff}
+    .notif-content{flex:1}
+    .notif-title{font-size:13px;font-weight:600;color:#e2e8f0}
+    .notif-body{font-size:12px;color:#4a5568;margin-top:2px}
+    .notif-time{font-size:11px;color:#2d3748;margin-top:4px}
+    /* Responsive */
+    @media(max-width:768px){.sidebar{display:none}.main{margin-left:0;max-width:100vw}.grid-4{grid-template-columns:1fr 1fr}.grid-3{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+const RechartsLib = window.Recharts || globalThis.Recharts;
+const { AreaChart, Area, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, RadialBarChart, RadialBar } = RechartsLib || {};
+const chartsReady = Boolean(AreaChart && Area && BarChart && Bar && LineChart && Line && XAxis && YAxis && Tooltip && ResponsiveContainer && PieChart && Pie && Cell);
+
+const API = 'http://localhost:8000';
+
+const COLORS = { productive:'#7c86ff', social:'#fc8181', communication:'#f6c90e', entertainment:'#48bb78', neutral:'#4a5568' };
+const CAT_COLORS = ['#7c86ff','#fc8181','#f6c90e','#48bb78','#a78bfa','#f6ad55','#63b3ed'];
+
+function ChartFallback() {
+  return (
+    <div style={{padding:'18px 0', color:'#4a5568', fontSize:13, lineHeight:1.5}}>
+      Charts are temporarily unavailable. The dashboard data is still loading normally.
+    </div>
+  );
+}
+
+function ScoreGauge({ score }) {
+  const r = 54, cx = 64, cy = 64;
+  const circ = 2 * Math.PI * r;
+  const pct = score / 100;
+  const dash = circ * pct;
+  const color = score >= 75 ? '#48bb78' : score >= 50 ? '#f6c90e' : '#fc8181';
+  return (
+    <svg width="128" height="128" viewBox="0 0 128 128">
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#1e2340" strokeWidth="10"/>
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="10"
+        strokeDasharray={`${dash} ${circ - dash}`} strokeLinecap="round"
+        transform="rotate(-90 64 64)" style={{transition:'stroke-dasharray .6s'}}/>
+      <text x={cx} y={cy-6} textAnchor="middle" fill="#e2e8f0" fontSize="24" fontWeight="700">{Math.round(score)}</text>
+      <text x={cx} y={cy+12} textAnchor="middle" fill="#4a5568" fontSize="11">focus score</text>
+    </svg>
+  );
+}
+
+function LiveBadge({ data }) {
+  if (!data) return null;
+  const statusColor = data.status === 'focused' ? '#48bb78' : data.status === 'at_risk' ? '#f6c90e' : '#fc8181';
+  return (
+    <div style={{display:'flex',alignItems:'center',gap:12,padding:'10px 16px',background:'#1a1d2e',borderRadius:8,marginBottom:16}}>
+      <span className="live-dot"/>
+      <span style={{fontSize:13,color:'#4a5568'}}>Live</span>
+      <span style={{fontSize:22,fontWeight:700,color:statusColor}}>{data.live_focus_score}</span>
+      <span style={{fontSize:12,color:'#4a5568'}}>pts</span>
+      <span style={{marginLeft:'auto',fontSize:12,color:'#4a5568'}}>{data.current_app} · {data.current_app_category}</span>
+      <span className={`badge ${data.status==='focused'?'badge-green':data.status==='at_risk'?'badge-yellow':'badge-red'}`}>
+        {data.status.replace('_',' ')}
+      </span>
+    </div>
+  );
+}
+
+function Dashboard({ userId }) {
+  const [data, setData] = useState(null);
+  const [live, setLive] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchDash = useCallback(async () => {
+    try {
+      const r = await fetch(`${API}/dashboard/${userId}`);
+      setData(await r.json());
+      setLoading(false);
+    } catch(e) { setLoading(false); }
+  }, [userId]);
+
+  const fetchLive = useCallback(async () => {
+    try {
+      const r = await fetch(`${API}/live/${userId}`);
+      setLive(await r.json());
+    } catch(e) {}
+  }, [userId]);
+
+  useEffect(() => { fetchDash(); }, [fetchDash]);
+  useEffect(() => {
+    fetchLive();
+    const t = setInterval(fetchLive, 5000);
+    return () => clearInterval(t);
+  }, [fetchLive]);
+
+  if (loading) return <div className="spinner"/>;
+  if (!data) return <div style={{color:'#fc8181',padding:20}}>Could not connect to backend. Make sure Docker is running.</div>;
+
+  const { today, score_change_from_yesterday, weekly_avg_score, weekly_scores, prediction, anomaly, recommendations } = data;
+  const changeDir = score_change_from_yesterday >= 0 ? 'up' : 'down';
+
+  return (
+    <div>
+      <LiveBadge data={live}/>
+
+      <div className="grid-4">
+        <div className="card">
+          <div className="card-title">Focus Score</div>
+          <ScoreGauge score={today.focus_score}/>
+          <div className={`metric-change ${changeDir}`} style={{textAlign:'center',marginTop:8}}>
+            {score_change_from_yesterday >= 0 ? '↑' : '↓'} {Math.abs(score_change_from_yesterday).toFixed(1)} from yesterday
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-title">Deep Focus</div>
+          <div className="metric-val">{today.deep_focus_minutes}m</div>
+          <div className="metric-label">productive minutes</div>
+          <div style={{marginTop:16}}>
+            <div className="progress-track">
+              <div className="progress-fill" style={{width:`${Math.min(100,(today.deep_focus_minutes/240)*100)}%`,background:'#7c86ff'}}/>
+            </div>
+            <div style={{fontSize:11,color:'#4a5568',marginTop:4}}>goal: 240 min</div>
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-title">Context Switches</div>
+          <div className="metric-val">{today.context_switches}</div>
+          <div className="metric-label">app switches today</div>
+          <div style={{marginTop:16}}>
+            <span className={`badge ${today.context_switches<=10?'badge-green':today.context_switches<=20?'badge-yellow':'badge-red'}`}>
+              {today.context_switches<=10?'On target':today.context_switches<=20?'Watch out':'Over limit'}
+            </span>
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-title">Tomorrow Prediction</div>
+          <div className="metric-val">{prediction.predicted_score}</div>
+          <div className="metric-label">predicted score</div>
+          <div style={{marginTop:12}}>
+            <span className={`badge ${prediction.risk_level==='low'?'badge-green':prediction.risk_level==='medium'?'badge-yellow':'badge-red'}`}>
+              {prediction.risk_level} risk
+            </span>
+            <div style={{fontSize:11,color:'#4a5568',marginTop:6}}>confidence {Math.round(prediction.confidence*100)}%</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-title">Weekly Focus Trend</div>
+          {chartsReady ? (
+            <ResponsiveContainer width="100%" height={180}>
+              <AreaChart data={weekly_scores}>
+                <defs>
+                  <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#7c86ff" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#7c86ff" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <XAxis dataKey="date" tick={{fill:'#4a5568',fontSize:11}} tickFormatter={d=>d.slice(5)}/>
+                <YAxis domain={[0,100]} tick={{fill:'#4a5568',fontSize:11}}/>
+                <Tooltip contentStyle={{background:'#1a1d2e',border:'1px solid #1e2340',borderRadius:8,fontSize:12}} labelStyle={{color:'#e2e8f0'}} itemStyle={{color:'#7c86ff'}}/>
+                <Area type="monotone" dataKey="score" stroke="#7c86ff" fill="url(#scoreGrad)" strokeWidth={2} dot={{fill:'#7c86ff',r:3}}/>
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : <ChartFallback />}
+        </div>
+        <div className="card">
+          <div className="card-title">Recommendations</div>
+          <div style={{maxHeight:200,overflowY:'auto'}}>
+            {recommendations.map((r,i) => (
+              <div key={i} className={`rec-card rec-${r.type}`}>
+                <div className="rec-title">{r.title}</div>
+                <div className="rec-body">{r.body}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid-3">
+        <div className="card">
+          <div className="card-title">Today's Breakdown</div>
+          {[
+            {label:'Productive time',val:`${today.productive_minutes}m`,color:'#7c86ff'},
+            {label:'Social media',val:`${today.social_minutes}m`,color:'#fc8181'},
+            {label:'Notifications',val:`${today.notifications_received}`,color:'#f6c90e'},
+            {label:'Top distractor',val:today.top_distractor_app,color:'#fc8181'},
+            {label:'Peak hour',val:`${today.peak_focus_hour}:00`,color:'#48bb78'},
+          ].map((item,i) => (
+            <div key={i} className="ring-label-item">
+              <span className="ring-label-key">{item.label}</span>
+              <span style={{fontSize:13,fontWeight:600,color:item.color}}>{item.val}</span>
+            </div>
+          ))}
+        </div>
+        <div className="card">
+          <div className="card-title">Distraction Alert</div>
+          <div style={{textAlign:'center',padding:'10px 0'}}>
+            <div style={{fontSize:40,marginBottom:8}}>{anomaly.is_distraction_anomaly ? '⚠️' : '✅'}</div>
+            <div style={{fontSize:14,fontWeight:600,color: anomaly.is_distraction_anomaly?'#fc8181':'#48bb78',marginBottom:8}}>
+              {anomaly.is_distraction_anomaly ? 'Anomaly Detected' : 'Normal Day'}
+            </div>
+            <span className={`badge ${anomaly.severity==='none'?'badge-green':anomaly.severity==='high'?'badge-red':'badge-yellow'}`}>
+              {anomaly.severity === 'none' ? 'No issues' : `${anomaly.severity} severity`}
+            </span>
+            <div style={{fontSize:11,color:'#4a5568',marginTop:12}}>
+              Weekly avg: {weekly_avg_score} pts
+            </div>
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-title">Productivity Ratio</div>
+          {chartsReady ? (
+            <ResponsiveContainer width="100%" height={120}>
+              <PieChart>
+                <Pie data={[
+                  {name:'Productive',value:today.productive_minutes},
+                  {name:'Social',value:today.social_minutes},
+                  {name:'Other',value:Math.max(0,today.total_active_minutes-today.productive_minutes-today.social_minutes)},
+                ]} cx="50%" cy="50%" innerRadius={30} outerRadius={50} dataKey="value">
+                  {['#7c86ff','#fc8181','#1e2340'].map((c,i)=><Cell key={i} fill={c}/>)}
+                </Pie>
+                <Tooltip contentStyle={{background:'#1a1d2e',border:'1px solid #1e2340',borderRadius:8,fontSize:12}} itemStyle={{color:'#e2e8f0'}}/>
+              </PieChart>
+            </ResponsiveContainer>
+          ) : <ChartFallback />}
+          <div style={{display:'flex',gap:12,justifyContent:'center',fontSize:11}}>
+            {[{c:'#7c86ff',l:'Work'},{c:'#fc8181',l:'Social'},{c:'#1e2340',l:'Other'}].map(({c,l},i)=>(
+              <span key={i} style={{display:'flex',alignItems:'center',gap:4,color:'#4a5568'}}>
+                <span style={{width:8,height:8,borderRadius:2,background:c,display:'inline-block'}}/>
+                {l}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Analytics({ userId }) {
+  const [data, setData] = useState(null);
+  const [distData, setDistData] = useState(null);
+  const [tab, setTab] = useState('trends');
+
+  useEffect(() => {
+    fetch(`${API}/analytics/${userId}/weekly`).then(r=>r.json()).then(setData);
+    fetch(`${API}/analytics/${userId}/distraction-patterns`).then(r=>r.json()).then(setDistData);
+  }, [userId]);
+
+  if (!data || !distData) return <div className="spinner"/>;
+
+  return (
+    <div>
+      <div className="tabs">
+        {['trends','apps','distraction'].map(t=>(
+          <div key={t} className={`tab ${tab===t?'active':''}`} onClick={()=>setTab(t)}>
+            {t.charAt(0).toUpperCase()+t.slice(1)}
+          </div>
+        ))}
+      </div>
+
+      {tab === 'trends' && (
+        <div>
+          <div className="grid-3" style={{marginBottom:20}}>
+            <div className="card">
+              <div className="card-title">Avg Focus Score</div>
+              <div className="metric-val">{data.avg_focus_score}</div>
+              <div className="metric-label">last 10 days</div>
+            </div>
+            <div className="card">
+              <div className="card-title">Avg Deep Focus</div>
+              <div className="metric-val">{Math.round(data.avg_deep_focus_min)}m</div>
+              <div className="metric-label">per day</div>
+            </div>
+            <div className="card">
+              <div className="card-title">Avg Switches</div>
+              <div className="metric-val">{Math.round(data.avg_context_switches)}</div>
+              <div className="metric-label">per day</div>
+            </div>
+          </div>
+          <div className="card">
+            <div className="card-title">10-Day Focus Score + Productive Minutes</div>
+            {chartsReady ? (
+              <ResponsiveContainer width="100%" height={240}>
+                <BarChart data={data.daily_scores}>
+                  <XAxis dataKey="date" tick={{fill:'#4a5568',fontSize:11}} tickFormatter={d=>d.slice(5)}/>
+                  <YAxis yAxisId="score" orientation="left" domain={[0,100]} tick={{fill:'#4a5568',fontSize:11}}/>
+                  <YAxis yAxisId="min" orientation="right" tick={{fill:'#4a5568',fontSize:11}}/>
+                  <Tooltip contentStyle={{background:'#1a1d2e',border:'1px solid #1e2340',borderRadius:8,fontSize:12}} labelStyle={{color:'#e2e8f0'}}/>
+                  <Bar yAxisId="score" dataKey="score" fill="#7c86ff" radius={[4,4,0,0]} name="Focus Score"/>
+                  <Bar yAxisId="min" dataKey="productive_min" fill="#48bb78" radius={[4,4,0,0]} name="Productive Min" opacity={0.7}/>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : <ChartFallback />}
+          </div>
+        </div>
+      )}
+
+      {tab === 'apps' && (
+        <div className="grid-2">
+          <div className="card">
+            <div className="card-title">Top Apps by Time</div>
+            {data.top_apps.map((a,i)=>(
+              <div key={i} className="app-bar">
+                <div>
+                  <div className="app-name">{a.app}</div>
+                </div>
+                <div className="app-min">{a.minutes}m</div>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <div className="card-title">Peak Focus Hours</div>
+            {chartsReady ? (
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={data.peak_focus_hours}>
+                  <XAxis dataKey="hour" tick={{fill:'#4a5568',fontSize:11}} tickFormatter={h=>`${h}:00`}/>
+                  <YAxis domain={[0,100]} tick={{fill:'#4a5568',fontSize:11}}/>
+                  <Tooltip contentStyle={{background:'#1a1d2e',border:'1px solid #1e2340',borderRadius:8,fontSize:12}} labelStyle={{color:'#e2e8f0'}} itemStyle={{color:'#48bb78'}}/>
+                  <Bar dataKey="avg_focus" fill="#48bb78" radius={[4,4,0,0]} name="Avg Focus %"/>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : <ChartFallback />}
+          </div>
+        </div>
+      )}
+
+      {tab === 'distraction' && (
+        <div>
+          <div className="grid-2">
+            <div className="card">
+              <div className="card-title">Distraction by Hour</div>
+              {chartsReady ? (
+                <ResponsiveContainer width="100%" height={200}>
+                  <LineChart data={distData.distraction_by_hour}>
+                    <XAxis dataKey="hour" tick={{fill:'#4a5568',fontSize:11}} tickFormatter={h=>`${h}:00`}/>
+                    <YAxis domain={[0,1]} tick={{fill:'#4a5568',fontSize:11}}/>
+                    <Tooltip contentStyle={{background:'#1a1d2e',border:'1px solid #1e2340',borderRadius:8,fontSize:12}} labelStyle={{color:'#e2e8f0'}} itemStyle={{color:'#fc8181'}}/>
+                    <Line type="monotone" dataKey="avg_distraction" stroke="#fc8181" strokeWidth={2} dot={false} name="Distraction"/>
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : <ChartFallback />}
+            </div>
+            <div className="card">
+              <div className="card-title">Top Distractors</div>
+              {distData.top_distractors.map((d,i)=>(
+                <div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 0',borderBottom:'1px solid #1e2340'}}>
+                  <span style={{fontSize:13,color:'#e2e8f0'}}>{d.app}</span>
+                  <span style={{fontSize:12,color:'#fc8181',fontWeight:600}}>{d.distracted_minutes}m wasted</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="card">
+            <div className="card-title">Time by Category</div>
+            {chartsReady ? (
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={distData.distraction_by_category} layout="vertical">
+                  <XAxis type="number" tick={{fill:'#4a5568',fontSize:11}}/>
+                  <YAxis dataKey="category" type="category" tick={{fill:'#4a5568',fontSize:11}} width={100}/>
+                  <Tooltip contentStyle={{background:'#1a1d2e',border:'1px solid #1e2340',borderRadius:8,fontSize:12}} labelStyle={{color:'#e2e8f0'}}/>
+                  <Bar dataKey="total_minutes" radius={[0,4,4,0]} name="Minutes">
+                    {distData.distraction_by_category.map((entry,i)=>(
+                      <Cell key={i} fill={COLORS[entry.category]||'#4a5568'}/>
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : <ChartFallback />}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Sessions({ userId }) {
+  const [active, setActive] = useState(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(90);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(()=>{
+    fetch(`${API}/sessions/active/${userId}`).then(r=>r.json()).then(d=>{
+      if(d.active){setActive(d.session);setElapsed(d.elapsed_minutes);}
+    });
+  },[userId]);
+
+  useEffect(()=>{
+    if(!active) return;
+    const t = setInterval(()=>setElapsed(e=>e+1),60000);
+    return ()=>clearInterval(t);
+  },[active]);
+
+  const startSession = async () => {
+    setLoading(true);
+    const r = await fetch(`${API}/sessions/start`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:userId,planned_duration_minutes:duration})});
+    const d = await r.json();
+    setActive(d.session);setElapsed(0);setLoading(false);
+  };
+
+  const endSession = async () => {
+    setLoading(true);
+    const r = await fetch(`${API}/sessions/end/${userId}`,{method:'POST'});
+    const d = await r.json();
+    setActive(null);setLoading(false);
+    alert(`Session complete! ${d.actual_duration_minutes} min · ${d.completion_percentage}% done · +${d.focus_points_earned} pts`);
+  };
+
+  const notifications = [
+    {title:'Focus window open',body:'Your best focus time started 10 min ago.',time:'10m ago'},
+    {title:'App switch spike',body:'6 switches in 3 min — refocus?',time:'32m ago'},
+    {title:'Break reminder',body:'You\'ve been working 55 min. Take 5 minutes.',time:'1h ago'},
+  ];
+
+  return (
+    <div>
+      <div className="session-card">
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16}}>
+          <div>
+            <div style={{fontSize:12,color:'#4a5568',marginBottom:4}}>
+              {active ? 'Session in progress' : 'Start a focus session'}
+            </div>
+            <div className="session-timer">
+              {active ? `${String(Math.floor(elapsed/60)).padStart(2,'0')}:${String(elapsed%60).padStart(2,'0')}` : `${duration}:00`}
+            </div>
+          </div>
+          {!active ? (
+            <div style={{display:'flex',flexDirection:'column',gap:8,alignItems:'flex-end'}}>
+              <div style={{display:'flex',alignItems:'center',gap:8}}>
+                <span style={{fontSize:12,color:'#4a5568'}}>Duration (min)</span>
+                <input type="number" value={duration} onChange={e=>setDuration(+e.target.value)}
+                  style={{width:64,padding:'4px 8px',background:'#1e2340',border:'1px solid #2d3748',borderRadius:6,color:'#e2e8f0',fontSize:13}}/>
+              </div>
+              <button className="btn btn-primary" onClick={startSession} disabled={loading}>
+                {loading?'Starting...':'▶ Start Session'}
+              </button>
+            </div>
+          ) : (
+            <div style={{display:'flex',flexDirection:'column',gap:8,alignItems:'flex-end'}}>
+              <div style={{fontSize:12,color:'#4a5568'}}>Goal: {active.planned_duration} min</div>
+              <div className="progress-track" style={{width:120}}>
+                <div className="progress-fill" style={{width:`${Math.min(100,(elapsed/active.planned_duration)*100)}%`,background:'#7c86ff'}}/>
+              </div>
+              <button className="btn btn-danger" onClick={endSession} disabled={loading}>
+                ■ End Session
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title">Smart Alerts</div>
+        {notifications.map((n,i)=>(
+          <div key={i} className="notif">
+            <span style={{fontSize:20}}>🔔</span>
+            <div className="notif-content">
+              <div className="notif-title">{n.title}</div>
+              <div className="notif-body">{n.body}</div>
+              <div className="notif-time">{n.time}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Goals({ userId }) {
+  const [goals, setGoals] = useState(null);
+
+  useEffect(()=>{
+    fetch(`${API}/goals/${userId}`).then(r=>r.json()).then(setGoals);
+  },[userId]);
+
+  if (!goals) return <div className="spinner"/>;
+
+  const icons = {clock:'⏱',star:'⭐','chart-bar':'📊',bell:'🔔',brain:'🧠'};
+
+  return (
+    <div className="card">
+      <div className="card-title">Your Goals</div>
+      {goals.map((g,i)=>{
+        const color = g.achieved ? '#48bb78' : g.progress_pct >= 75 ? '#7c86ff' : g.progress_pct >= 50 ? '#f6c90e' : '#fc8181';
+        return (
+          <div key={i} className="goal-row">
+            <div className="goal-icon">{icons[g.icon]||'🎯'}</div>
+            <div className="goal-info">
+              <div className="goal-name">{g.name}</div>
+              <div className="goal-progress-row">
+                <div className="progress-track" style={{flex:1}}>
+                  <div className="progress-fill" style={{width:`${Math.min(100,g.progress_pct)}%`,background:color}}/>
+                </div>
+              </div>
+              <div style={{fontSize:11,color:'#4a5568',marginTop:4}}>
+                Current: {typeof g.current === 'number' ? Math.round(g.current) : g.current} / {g.target} {g.unit}
+              </div>
+            </div>
+            <div className="goal-pct" style={{color}}>
+              {g.progress_pct}%
+              {g.achieved && <div style={{fontSize:10,color:'#48bb78'}}>✓ Done</div>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Admin() {
+  const [stats, setStats] = useState(null);
+
+  useEffect(()=>{
+    fetch(`${API}/admin/stats`).then(r=>r.json()).then(setStats);
+  },[]);
+
+  if (!stats) return <div className="spinner"/>;
+
+  return (
+    <div>
+      <div className="grid-4">
+        {[
+          {label:'Total Users',val:stats.total_users},
+          {label:'Avg Focus Score',val:stats.platform_avg_focus_score},
+          {label:'Avg Switches/Day',val:stats.platform_avg_context_switches},
+          {label:'Avg Productive Min',val:Math.round(stats.platform_avg_productive_minutes)},
+        ].map((m,i)=>(
+          <div key={i} className="card">
+            <div className="card-title">{m.label}</div>
+            <div className="metric-val">{m.val}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-title">Top Users by Focus Score</div>
+          {stats.top_users.map((u,i)=>(
+            <div key={i} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'8px 0',borderBottom:'1px solid #1e2340'}}>
+              <span style={{fontSize:13,color:'#4a5568'}}>#{i+1} User {u.user_id}</span>
+              <span style={{fontSize:14,fontWeight:700,color:'#7c86ff'}}>{u.avg_score}</span>
+            </div>
+          ))}
+        </div>
+        <div className="card">
+          <div className="card-title">ML Model Status</div>
+          {Object.entries(stats.models_loaded).map(([k,v],i)=>(
+            <div key={i} style={{display:'flex',justifyContent:'space-between',padding:'8px 0',borderBottom:'1px solid #1e2340'}}>
+              <span style={{fontSize:13,color:'#4a5568'}}>{k.replace(/_/g,' ')}</span>
+              <span className={`badge ${v?'badge-green':'badge-red'}`}>{v?'Loaded':'Not loaded'}</span>
+            </div>
+          ))}
+          <div style={{padding:'8px 0',display:'flex',justifyContent:'space-between'}}>
+            <span style={{fontSize:13,color:'#4a5568'}}>Total records</span>
+            <span style={{fontSize:13,fontWeight:600,color:'#e2e8f0'}}>{stats.total_records}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const NAV = [
+  {key:'dashboard',label:'Dashboard',icon:'📊'},
+  {key:'analytics',label:'Analytics',icon:'📈'},
+  {key:'sessions',label:'Sessions',icon:'⏱'},
+  {key:'goals',label:'Goals',icon:'🎯'},
+  {key:'admin',label:'Admin',icon:'⚙️'},
+];
+
+function App() {
+  const [page, setPage] = useState('dashboard');
+  const [userId, setUserId] = useState(1);
+  const [users, setUsers] = useState([]);
+
+  useEffect(()=>{
+    fetch(`${API}/users`).then(r=>r.json()).then(setUsers).catch(()=>{});
+  },[]);
+
+  const titles = {dashboard:'Dashboard',analytics:'Analytics',sessions:'Focus Sessions',goals:'Goals',admin:'Admin Portal'};
+  const subs = {dashboard:'Your real-time attention overview',analytics:'Deep dive into your focus patterns',sessions:'Manage and track focus sessions',goals:'Track your attention goals',admin:'Platform monitoring and stats'};
+
+  return (
+    <div className="app">
+      <div className="sidebar">
+        <div className="logo">Focus<span>Guard</span> <span style={{fontSize:11,color:'#4a5568',fontWeight:400}}>AI</span></div>
+        {NAV.map(n=>(
+          <div key={n.key} className={`nav-item ${page===n.key?'active':''}`} onClick={()=>setPage(n.key)}>
+            <span className="nav-icon">{n.icon}</span>
+            {n.label}
+          </div>
+        ))}
+        <div className="user-pill">
+          <div className="avatar">U{userId}</div>
+          <div className="user-info">
+            <div className="user-name">User {userId}</div>
+            <select value={userId} onChange={e=>setUserId(+e.target.value)}
+              style={{background:'transparent',border:'none',color:'#4a5568',fontSize:10,cursor:'pointer',outline:'none',width:'100%'}}>
+              {users.map(u=><option key={u.user_id} value={u.user_id}>{u.persona_label}</option>)}
+            </select>
+          </div>
+        </div>
+      </div>
+      <div className="main">
+        <div className="page-header">
+          <div className="page-title">{titles[page]}</div>
+          <div className="page-sub">{subs[page]}</div>
+        </div>
+        {page==='dashboard' && <Dashboard userId={userId}/>}
+        {page==='analytics' && <Analytics userId={userId}/>}
+        {page==='sessions' && <Sessions userId={userId}/>}
+        {page==='goals' && <Goals userId={userId}/>}
+        {page==='admin' && <Admin/>}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker/IDE
+.vscode/
+.idea/
+
+# Local runtime data
+backend/data/
+backend/models/
+models/
+
+# Logs
+*.log
